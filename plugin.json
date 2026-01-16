@@ -1,0 +1,23 @@
+{
+    "name": "DataFeedExport",
+    "description": "Create custom data feed configurations to export visit log data with selected dimensions as CSV.",
+    "version": "1.0.0",
+    "theme": false,
+    "require": {
+        "piwik": ">=4.0.0,<6.0.0"
+    },
+    "authors": [
+        {
+            "name": "Custom",
+            "homepage": ""
+        }
+    ],
+    "license": "GPL v3+",
+    "homepage": "",
+    "keywords": [
+        "export",
+        "csv",
+        "data feed",
+        "visit log"
+    ]
+}
