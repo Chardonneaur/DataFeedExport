@@ -286,17 +286,12 @@ class API extends \Piwik\Plugin\API
 
         $model = new Model();
         Model::addFiltersColumnIfMissing();
-        Model::addTokenColumnIfMissing();
-
-        // Generate a unique security token
-        $token = Model::generateToken();
 
         $feedData = [
             'idsite' => $idSite,
             'login' => Piwik::getCurrentUserLogin(),
             'name' => $name,
             'description' => $description,
-            'token' => $token,
             'dimensions' => json_encode($dimensions),
             'filters' => $filtersJson,
         ];
@@ -425,53 +420,6 @@ class API extends \Piwik\Plugin\API
         }
 
         return true;
-    }
-
-    /**
-     * Regenerate the security token for a feed
-     *
-     * @param int $idFeed
-     * @return string The new token
-     */
-    public function regenerateToken($idFeed)
-    {
-        $model = new Model();
-        $feed = $model->getFeed($idFeed);
-
-        if (empty($feed)) {
-            throw new \Exception('Feed not found');
-        }
-
-        Piwik::checkUserHasViewAccess($feed['idsite']);
-
-        Model::addTokenColumnIfMissing();
-
-        $newToken = Model::generateToken();
-        $model->updateFeed($idFeed, ['token' => $newToken]);
-
-        return $newToken;
-    }
-
-    /**
-     * Export feed data as CSV using security token (public access)
-     *
-     * @param string $token
-     * @param string $period
-     * @param string $date
-     * @param int $filterLimit
-     * @return string CSV content
-     */
-    public function exportFeedByToken($token, $period = 'day', $date = 'today', $filterLimit = 1000)
-    {
-        $model = new Model();
-        $feed = $model->getFeedByToken($token);
-
-        if (empty($feed)) {
-            throw new \Exception('Invalid token or feed not found');
-        }
-
-        // No authentication check - token is the authentication
-        return $this->exportFeedInternal($feed, $period, $date, false, $filterLimit);
     }
 
     /**

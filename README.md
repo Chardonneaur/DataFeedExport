@@ -213,6 +213,12 @@ This plugin is licensed under the GPL v3 or later. See the [LICENSE](LICENSE) fi
 
 ## Changelog
 
+### Version 1.2.0
+- Removed public token-based access feature (public.php and datafeed_root.php)
+- Simplified authentication model - feeds now require Matomo authentication only
+- Removed `regenerateToken` and `exportFeedByToken` API methods
+- Cleaned up database schema by removing token column
+
 ### Version 1.1.0
 - Added dimension selection order tracking with visual badges
 - Added reorder panel with up/down arrows

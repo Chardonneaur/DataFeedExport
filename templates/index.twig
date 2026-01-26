@@ -199,37 +199,6 @@
         color: #ff9800;
         margin-right: 5px;
     }
-    .feed-token {
-        font-size: 11px;
-        color: #666;
-        margin-bottom: 10px;
-    }
-    .feed-token code {
-        background: #f5f5f5;
-        padding: 2px 6px;
-        border-radius: 3px;
-        font-family: monospace;
-        font-size: 11px;
-        word-break: break-all;
-    }
-    .feed-token .token-actions {
-        margin-top: 5px;
-    }
-    .feed-token .token-actions button {
-        font-size: 11px;
-        padding: 3px 8px;
-        margin-right: 5px;
-    }
-    .btn-copy {
-        background: #4CAF50;
-        color: white;
-        border: none;
-    }
-    .btn-regenerate {
-        background: #ff9800;
-        color: white;
-        border: none;
-    }
     .selection-order-badge {
         display: inline-block;
         background: #2196F3;
@@ -812,20 +781,6 @@
                 html += '<div class="feed-dimensions"><strong>Filters:</strong> ' + feed.filters.length + ' filter(s) applied</div>';
             }
 
-            // Show public URL with token
-            if (feed.token) {
-                var baseUrl = window.location.origin + window.location.pathname.replace(/index\.php.*$/, '');
-                var publicUrl = baseUrl + 'datafeed.php?token=' + feed.token + '&period=day&date=today';
-                html += '<div class="feed-token">';
-                html += '<strong>Public URL:</strong><br>';
-                html += '<code id="public-url-' + feed.idfeed + '">' + publicUrl + '</code>';
-                html += '<div class="token-actions">';
-                html += '<button class="btn btn-small btn-copy" data-feed-id="' + feed.idfeed + '">Copy URL</button>';
-                html += '<button class="btn btn-small btn-regenerate" data-feed-id="' + feed.idfeed + '">Regenerate Token</button>';
-                html += '</div>';
-                html += '</div>';
-            }
-
             html += '<div class="feed-actions">';
             html += '<button class="btn btn-success btn-export" data-id="' + feed.idfeed + '" data-name="' + $('<div>').text(feed.name).html() + '">Export CSV</button>';
             html += '<button class="btn btn-edit" data-id="' + feed.idfeed + '">Edit</button>';
@@ -1288,50 +1243,6 @@
 
         $(document).on('click', '.btn-export', function() {
             showExportForm($(this).data('id'), $(this).data('name'));
-        });
-
-        // Copy public URL button
-        $(document).on('click', '.btn-copy', function() {
-            var feedId = $(this).data('feed-id');
-            var urlText = $('#public-url-' + feedId).text();
-
-            navigator.clipboard.writeText(urlText).then(function() {
-                alert('Public URL copied to clipboard!');
-            }).catch(function() {
-                // Fallback for older browsers
-                var tempInput = document.createElement('input');
-                tempInput.value = urlText;
-                document.body.appendChild(tempInput);
-                tempInput.select();
-                document.execCommand('copy');
-                document.body.removeChild(tempInput);
-                alert('Public URL copied to clipboard!');
-            });
-        });
-
-        // Regenerate token button
-        $(document).on('click', '.btn-regenerate', function() {
-            var feedId = $(this).data('feed-id');
-
-            if (!confirm('Are you sure you want to regenerate the security token? The old URL will stop working.')) {
-                return;
-            }
-
-            var ajaxRequest = new ajaxHelper();
-            ajaxRequest.addParams({
-                module: 'API',
-                method: 'DataFeedExport.regenerateToken',
-                idFeed: feedId,
-                format: 'JSON'
-            }, 'get');
-            ajaxRequest.setCallback(function(data) {
-                alert('Token regenerated successfully. The feed list will refresh.');
-                loadFeeds();
-            });
-            ajaxRequest.setErrorCallback(function(xhr) {
-                alert('Error regenerating token. Please try again.');
-            });
-            ajaxRequest.send();
         });
     });
 })(jQuery);

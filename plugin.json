@@ -1,7 +1,7 @@
 {
     "name": "DataFeedExport",
     "description": "Create custom data feed configurations to export visit log data as CSV with dimension ordering, search, and advanced filtering capabilities.",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "theme": false,
     "require": {
         "piwik": ">=4.0.0,<6.0.0",
