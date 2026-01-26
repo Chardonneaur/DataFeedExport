@@ -815,7 +815,7 @@
             // Show public URL with token
             if (feed.token) {
                 var baseUrl = window.location.origin + window.location.pathname.replace(/index\.php.*$/, '');
-                var publicUrl = baseUrl + 'plugins/DataFeedExport/public.php?token=' + feed.token + '&period=day&date=today';
+                var publicUrl = baseUrl + 'datafeed.php?token=' + feed.token + '&period=day&date=today';
                 html += '<div class="feed-token">';
                 html += '<strong>Public URL:</strong><br>';
                 html += '<code id="public-url-' + feed.idfeed + '">' + publicUrl + '</code>';
