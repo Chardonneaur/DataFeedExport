@@ -66,6 +66,10 @@
                                     Loading dimensions...
                                 </span>
                             </div>
+                            <div id="action-level-warning">
+                                <span class="warning-icon">⚠</span>
+                                <strong>Action-level dimensions selected:</strong> The export will create one row per action (pageview, event, download, etc.) instead of one row per visit. Visit data will be duplicated for each action.
+                            </div>
                             <div id="selected-order-panel" style="display: none;">
                                 <h4>Selected Fields (in export order)</h4>
                                 <p style="color: #666; font-size: 12px; margin: 0 0 10px 0;">Drag and drop items to reorder, or use the arrow buttons</p>
@@ -179,6 +183,34 @@
         background: #e3f2fd;
         border: 1px solid #2196F3;
         margin: 4px 9px 4px -1px;
+    }
+    #dimensions-list label.action-level {
+        border-left: 3px solid #ff9800;
+    }
+    #dimensions-list label.action-level::before {
+        content: '';
+    }
+    .action-level-badge {
+        display: inline-block;
+        background: #ff9800;
+        color: white;
+        font-size: 9px;
+        padding: 1px 4px;
+        border-radius: 3px;
+        margin-left: 5px;
+        vertical-align: middle;
+    }
+    #action-level-warning {
+        background: #fff3e0;
+        border: 1px solid #ff9800;
+        border-radius: 4px;
+        padding: 10px;
+        margin-top: 10px;
+        display: none;
+    }
+    #action-level-warning .warning-icon {
+        color: #ff9800;
+        margin-right: 5px;
     }
     .selection-order-badge {
         display: inline-block;
@@ -522,14 +554,17 @@
                 var isSelected = selectionOrder.indexOf(dim.key) !== -1;
                 var checked = isSelected ? 'checked' : '';
                 var selectedClass = isSelected ? 'selected' : '';
+                var actionClass = dim.isActionLevel ? 'action-level' : '';
                 var orderNum = isSelected ? selectionOrder.indexOf(dim.key) + 1 : '';
                 var id = 'dim_' + dim.key;
                 var badge = isSelected ? '<span class="selection-order-badge">' + orderNum + '</span>' : '';
-                html += '<label for="' + id + '" class="' + selectedClass + '" data-key="' + dim.key + '">' + badge + '<input type="checkbox" id="' + id + '" name="dimensions" value="' + dim.key + '" ' + checked + '> ' + dim.label + '</label>';
+                var actionBadge = dim.isActionLevel ? '<span class="action-level-badge">ACTION</span>' : '';
+                html += '<label for="' + id + '" class="' + selectedClass + ' ' + actionClass + '" data-key="' + dim.key + '" data-action-level="' + (dim.isActionLevel ? '1' : '0') + '">' + badge + '<input type="checkbox" id="' + id + '" name="dimensions" value="' + dim.key + '" ' + checked + '> ' + dim.label + actionBadge + '</label>';
             });
         }
         $('#dimensions-list').html(html);
         updateSelectedOrderPanel();
+        updateActionLevelWarning();
     }
 
     function updateSelectionBadges() {
@@ -551,6 +586,24 @@
             }
         });
         updateSelectedOrderPanel();
+        updateActionLevelWarning();
+    }
+
+    function updateActionLevelWarning() {
+        // Check if any selected dimension is action-level
+        var hasActionLevel = false;
+        selectionOrder.forEach(function(key) {
+            var dim = availableDimensions.find(function(d) { return d.key === key; });
+            if (dim && dim.isActionLevel) {
+                hasActionLevel = true;
+            }
+        });
+
+        if (hasActionLevel) {
+            $('#action-level-warning').show();
+        } else {
+            $('#action-level-warning').hide();
+        }
     }
 
     function updateSelectedOrderPanel() {

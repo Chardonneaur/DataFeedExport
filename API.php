@@ -29,6 +29,7 @@ class API extends \Piwik\Plugin\API
     public static function getAvailableDimensions()
     {
         return [
+            // Visit-level dimensions
             'idVisit' => 'Visit ID',
             'visitorId' => 'Visitor ID',
             'visitIp' => 'IP Address',
@@ -98,12 +99,61 @@ class API extends \Piwik\Plugin\API
             'totalAbandonedCartsRevenue' => 'Abandoned Carts Revenue',
             'totalAbandonedCarts' => 'Abandoned Carts',
             'totalAbandonedCartsItems' => 'Abandoned Carts Items',
-            'events' => 'Events',
-            'searches' => 'Site Searches',
+            'events' => 'Events Count',
+            'searches' => 'Site Searches Count',
             'entryPageTitle' => 'Entry Page Title',
             'entryPageUrl' => 'Entry Page URL',
             'exitPageTitle' => 'Exit Page Title',
             'exitPageUrl' => 'Exit Page URL',
+
+            // Action-level dimensions (one row per action)
+            'actionType' => '[Action] Type',
+            'actionUrl' => '[Action] URL',
+            'actionTitle' => '[Action] Page Title',
+            'actionTimestamp' => '[Action] Timestamp',
+            'actionTimeSpent' => '[Action] Time Spent (seconds)',
+            'actionTimeSpentPretty' => '[Action] Time Spent',
+            'actionGenerationTime' => '[Action] Generation Time (ms)',
+            'actionPosition' => '[Action] Position in Visit',
+
+            // Event dimensions
+            'eventCategory' => '[Event] Category',
+            'eventAction' => '[Event] Action',
+            'eventName' => '[Event] Name',
+            'eventValue' => '[Event] Value',
+
+            // Site search dimensions
+            'searchKeyword' => '[Search] Keyword',
+            'searchCategory' => '[Search] Category',
+            'searchCount' => '[Search] Results Count',
+
+            // Download/Outlink dimensions
+            'downloadUrl' => '[Download] URL',
+            'outlinkUrl' => '[Outlink] URL',
+
+            // Content tracking dimensions
+            'contentName' => '[Content] Name',
+            'contentPiece' => '[Content] Piece',
+            'contentTarget' => '[Content] Target',
+            'contentInteraction' => '[Content] Interaction',
+        ];
+    }
+
+    /**
+     * Get list of action-level dimensions
+     * These dimensions require iterating through actionDetails
+     *
+     * @return array
+     */
+    public static function getActionDimensions()
+    {
+        return [
+            'actionType', 'actionUrl', 'actionTitle', 'actionTimestamp',
+            'actionTimeSpent', 'actionTimeSpentPretty', 'actionGenerationTime', 'actionPosition',
+            'eventCategory', 'eventAction', 'eventName', 'eventValue',
+            'searchKeyword', 'searchCategory', 'searchCount',
+            'downloadUrl', 'outlinkUrl',
+            'contentName', 'contentPiece', 'contentTarget', 'contentInteraction',
         ];
     }
 
@@ -117,9 +167,14 @@ class API extends \Piwik\Plugin\API
         Piwik::checkUserHasSomeViewAccess();
 
         $dimensions = self::getAvailableDimensions();
+        $actionDimensions = self::getActionDimensions();
         $result = [];
         foreach ($dimensions as $key => $label) {
-            $result[] = ['key' => $key, 'label' => $label];
+            $result[] = [
+                'key' => $key,
+                'label' => $label,
+                'isActionLevel' => in_array($key, $actionDimensions),
+            ];
         }
         return $result;
     }
@@ -414,60 +469,192 @@ class API extends \Piwik\Plugin\API
         }
         $csv[] = $this->csvEscapeRow($headers);
 
+        // Check if any action-level dimensions are selected
+        $actionDimensions = self::getActionDimensions();
+        $hasActionDimensions = !empty(array_intersect($dimensions, $actionDimensions));
+
         // Data rows
         foreach ($rows as $row) {
             $actionDetails = $row->getColumn('actionDetails');
+            if (!is_array($actionDetails)) {
+                $actionDetails = [];
+            }
 
             // Get entry page (first action) and exit page (last action)
             $entryPage = null;
             $exitPage = null;
-            if (!empty($actionDetails) && is_array($actionDetails)) {
-                // Filter to only pageview actions for entry/exit
-                $pageviews = array_filter($actionDetails, function($action) {
-                    return isset($action['type']) && $action['type'] === 'action';
-                });
-                $pageviews = array_values($pageviews);
+            $pageviews = array_filter($actionDetails, function($action) {
+                return isset($action['type']) && $action['type'] === 'action';
+            });
+            $pageviews = array_values($pageviews);
 
-                if (!empty($pageviews)) {
-                    $entryPage = $pageviews[0];
-                    $exitPage = $pageviews[count($pageviews) - 1];
-                }
+            if (!empty($pageviews)) {
+                $entryPage = $pageviews[0];
+                $exitPage = $pageviews[count($pageviews) - 1];
             }
 
-            // Build row values map for filtering
-            $rowValues = [];
-            foreach ($availableDimensions as $dimKey => $dimLabel) {
-                if ($dimKey === 'entryPageUrl') {
-                    $rowValues[$dimKey] = $entryPage['url'] ?? '';
-                } elseif ($dimKey === 'entryPageTitle') {
-                    $rowValues[$dimKey] = $entryPage['pageTitle'] ?? '';
-                } elseif ($dimKey === 'exitPageUrl') {
-                    $rowValues[$dimKey] = $exitPage['url'] ?? '';
-                } elseif ($dimKey === 'exitPageTitle') {
-                    $rowValues[$dimKey] = $exitPage['pageTitle'] ?? '';
-                } else {
-                    $value = $row->getColumn($dimKey);
-                    if (is_array($value)) {
-                        $value = json_encode($value);
+            // Build visit-level row values
+            $visitValues = $this->buildVisitValues($row, $entryPage, $exitPage, $availableDimensions);
+
+            if ($hasActionDimensions) {
+                // Create one row per action
+                if (empty($actionDetails)) {
+                    // No actions - create one row with empty action fields
+                    $rowValues = array_merge($visitValues, $this->buildActionValues(null, 0));
+
+                    if (!$this->rowMatchesFilters($rowValues, $filters)) {
+                        continue;
                     }
-                    $rowValues[$dimKey] = $value !== false ? $value : '';
+
+                    $rowData = [];
+                    foreach ($dimensions as $dimension) {
+                        $rowData[] = $rowValues[$dimension] ?? '';
+                    }
+                    $csv[] = $this->csvEscapeRow($rowData);
+                } else {
+                    // Create one row for each action
+                    foreach ($actionDetails as $actionIndex => $action) {
+                        $actionValues = $this->buildActionValues($action, $actionIndex + 1);
+                        $rowValues = array_merge($visitValues, $actionValues);
+
+                        if (!$this->rowMatchesFilters($rowValues, $filters)) {
+                            continue;
+                        }
+
+                        $rowData = [];
+                        foreach ($dimensions as $dimension) {
+                            $rowData[] = $rowValues[$dimension] ?? '';
+                        }
+                        $csv[] = $this->csvEscapeRow($rowData);
+                    }
                 }
-            }
+            } else {
+                // No action dimensions - one row per visit
+                if (!$this->rowMatchesFilters($visitValues, $filters)) {
+                    continue;
+                }
 
-            // Apply filters - skip row if it doesn't match
-            if (!$this->rowMatchesFilters($rowValues, $filters)) {
-                continue;
+                $rowData = [];
+                foreach ($dimensions as $dimension) {
+                    $rowData[] = $visitValues[$dimension] ?? '';
+                }
+                $csv[] = $this->csvEscapeRow($rowData);
             }
-
-            // Build output row with selected dimensions only
-            $rowData = [];
-            foreach ($dimensions as $dimension) {
-                $rowData[] = $rowValues[$dimension] ?? '';
-            }
-            $csv[] = $this->csvEscapeRow($rowData);
         }
 
         return implode("\n", $csv);
+    }
+
+    /**
+     * Build visit-level values from a row
+     *
+     * @param mixed $row
+     * @param array|null $entryPage
+     * @param array|null $exitPage
+     * @param array $availableDimensions
+     * @return array
+     */
+    private function buildVisitValues($row, $entryPage, $exitPage, $availableDimensions)
+    {
+        $actionDimensions = self::getActionDimensions();
+        $values = [];
+
+        foreach ($availableDimensions as $dimKey => $dimLabel) {
+            // Skip action-level dimensions
+            if (in_array($dimKey, $actionDimensions)) {
+                continue;
+            }
+
+            if ($dimKey === 'entryPageUrl') {
+                $values[$dimKey] = $entryPage['url'] ?? '';
+            } elseif ($dimKey === 'entryPageTitle') {
+                $values[$dimKey] = $entryPage['pageTitle'] ?? '';
+            } elseif ($dimKey === 'exitPageUrl') {
+                $values[$dimKey] = $exitPage['url'] ?? '';
+            } elseif ($dimKey === 'exitPageTitle') {
+                $values[$dimKey] = $exitPage['pageTitle'] ?? '';
+            } else {
+                $value = $row->getColumn($dimKey);
+                if (is_array($value)) {
+                    $value = json_encode($value);
+                }
+                $values[$dimKey] = $value !== false ? $value : '';
+            }
+        }
+
+        return $values;
+    }
+
+    /**
+     * Build action-level values from an action
+     *
+     * @param array|null $action
+     * @param int $position
+     * @return array
+     */
+    private function buildActionValues($action, $position)
+    {
+        if (empty($action)) {
+            return [
+                'actionType' => '',
+                'actionUrl' => '',
+                'actionTitle' => '',
+                'actionTimestamp' => '',
+                'actionTimeSpent' => '',
+                'actionTimeSpentPretty' => '',
+                'actionGenerationTime' => '',
+                'actionPosition' => '',
+                'eventCategory' => '',
+                'eventAction' => '',
+                'eventName' => '',
+                'eventValue' => '',
+                'searchKeyword' => '',
+                'searchCategory' => '',
+                'searchCount' => '',
+                'downloadUrl' => '',
+                'outlinkUrl' => '',
+                'contentName' => '',
+                'contentPiece' => '',
+                'contentTarget' => '',
+                'contentInteraction' => '',
+            ];
+        }
+
+        $type = $action['type'] ?? '';
+
+        return [
+            'actionType' => $type,
+            'actionUrl' => $action['url'] ?? '',
+            'actionTitle' => $action['pageTitle'] ?? '',
+            'actionTimestamp' => $action['timestamp'] ?? '',
+            'actionTimeSpent' => $action['timeSpent'] ?? '',
+            'actionTimeSpentPretty' => $action['timeSpentPretty'] ?? '',
+            'actionGenerationTime' => $action['generationTimeMilliseconds'] ?? '',
+            'actionPosition' => $position,
+
+            // Event fields
+            'eventCategory' => ($type === 'event') ? ($action['eventCategory'] ?? '') : '',
+            'eventAction' => ($type === 'event') ? ($action['eventAction'] ?? '') : '',
+            'eventName' => ($type === 'event') ? ($action['eventName'] ?? '') : '',
+            'eventValue' => ($type === 'event') ? ($action['eventValue'] ?? '') : '',
+
+            // Site search fields
+            'searchKeyword' => ($type === 'search') ? ($action['siteSearchKeyword'] ?? '') : '',
+            'searchCategory' => ($type === 'search') ? ($action['siteSearchCategory'] ?? '') : '',
+            'searchCount' => ($type === 'search') ? ($action['siteSearchCount'] ?? '') : '',
+
+            // Download URL
+            'downloadUrl' => ($type === 'download') ? ($action['url'] ?? '') : '',
+
+            // Outlink URL
+            'outlinkUrl' => ($type === 'outlink') ? ($action['url'] ?? '') : '',
+
+            // Content tracking fields
+            'contentName' => $action['contentName'] ?? '',
+            'contentPiece' => $action['contentPiece'] ?? '',
+            'contentTarget' => $action['contentTarget'] ?? '',
+            'contentInteraction' => $action['contentInteraction'] ?? '',
+        ];
     }
 
     /**
