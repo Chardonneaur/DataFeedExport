@@ -67,7 +67,8 @@
                                 </span>
                             </div>
                             <div id="selected-order-panel" style="display: none;">
-                                <h4>Selected Fields (in export order) - drag to reorder or use arrows:</h4>
+                                <h4>Selected Fields (in export order)</h4>
+                                <p style="color: #666; font-size: 12px; margin: 0 0 10px 0;">Drag and drop items to reorder, or use the arrow buttons</p>
                                 <div id="selected-order-list"></div>
                             </div>
                         </div>
@@ -216,6 +217,28 @@
         border: 1px solid #ddd;
         border-radius: 3px;
         font-size: 13px;
+        cursor: grab;
+        user-select: none;
+    }
+    .selected-item:active {
+        cursor: grabbing;
+    }
+    .selected-item.dragging {
+        opacity: 0.5;
+        background: #e3f2fd;
+    }
+    .selected-item.drag-over {
+        border-top: 2px solid #2196F3;
+        margin-top: 1px;
+    }
+    .selected-item .drag-handle {
+        color: #999;
+        margin-right: 8px;
+        font-size: 14px;
+        cursor: grab;
+    }
+    .selected-item .drag-handle:active {
+        cursor: grabbing;
     }
     .selected-item .order-num {
         background: #2196F3;
@@ -539,7 +562,8 @@
         var html = '';
         selectionOrder.forEach(function(key, index) {
             var label = getDimensionLabel(key);
-            html += '<div class="selected-item" data-key="' + key + '">';
+            html += '<div class="selected-item" data-key="' + key + '" data-index="' + index + '" draggable="true">';
+            html += '<span class="drag-handle" title="Drag to reorder">\u2630</span>';
             html += '<span class="order-num">' + (index + 1) + '</span>';
             html += '<span class="item-label" title="' + label + '">' + label + '</span>';
             html += '<span class="move-btns">';
@@ -1006,6 +1030,58 @@
             e.preventDefault();
             var key = $(this).closest('.selected-item').data('key');
             removeItem(key);
+        });
+
+        // Drag and drop for reordering
+        var draggedItem = null;
+        var draggedKey = null;
+
+        $(document).on('dragstart', '#selected-order-list .selected-item', function(e) {
+            draggedItem = this;
+            draggedKey = $(this).data('key');
+            $(this).addClass('dragging');
+            e.originalEvent.dataTransfer.effectAllowed = 'move';
+            e.originalEvent.dataTransfer.setData('text/plain', draggedKey);
+        });
+
+        $(document).on('dragend', '#selected-order-list .selected-item', function(e) {
+            $(this).removeClass('dragging');
+            $('#selected-order-list .selected-item').removeClass('drag-over');
+            draggedItem = null;
+            draggedKey = null;
+        });
+
+        $(document).on('dragover', '#selected-order-list .selected-item', function(e) {
+            e.preventDefault();
+            e.originalEvent.dataTransfer.dropEffect = 'move';
+            if (this !== draggedItem) {
+                $('#selected-order-list .selected-item').removeClass('drag-over');
+                $(this).addClass('drag-over');
+            }
+        });
+
+        $(document).on('dragleave', '#selected-order-list .selected-item', function(e) {
+            $(this).removeClass('drag-over');
+        });
+
+        $(document).on('drop', '#selected-order-list .selected-item', function(e) {
+            e.preventDefault();
+            $(this).removeClass('drag-over');
+
+            if (this === draggedItem) return;
+
+            var targetKey = $(this).data('key');
+            var fromIndex = selectionOrder.indexOf(draggedKey);
+            var toIndex = selectionOrder.indexOf(targetKey);
+
+            if (fromIndex !== -1 && toIndex !== -1) {
+                // Remove from old position
+                selectionOrder.splice(fromIndex, 1);
+                // Insert at new position
+                selectionOrder.splice(toIndex, 0, draggedKey);
+                // Update UI
+                updateSelectionBadges();
+            }
         });
 
         // Add filter button
