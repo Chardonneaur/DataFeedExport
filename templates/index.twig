@@ -187,19 +187,6 @@
     #dimensions-list label.action-level {
         border-left: 3px solid #ff9800;
     }
-    #dimensions-list label.action-level::before {
-        content: '';
-    }
-    .action-level-badge {
-        display: inline-block;
-        background: #ff9800;
-        color: white;
-        font-size: 9px;
-        padding: 1px 4px;
-        border-radius: 3px;
-        margin-left: 5px;
-        vertical-align: middle;
-    }
     #action-level-warning {
         background: #fff3e0;
         border: 1px solid #ff9800;
@@ -558,8 +545,7 @@
                 var orderNum = isSelected ? selectionOrder.indexOf(dim.key) + 1 : '';
                 var id = 'dim_' + dim.key;
                 var badge = isSelected ? '<span class="selection-order-badge">' + orderNum + '</span>' : '';
-                var actionBadge = dim.isActionLevel ? '<span class="action-level-badge">ACTION</span>' : '';
-                html += '<label for="' + id + '" class="' + selectedClass + ' ' + actionClass + '" data-key="' + dim.key + '" data-action-level="' + (dim.isActionLevel ? '1' : '0') + '">' + badge + '<input type="checkbox" id="' + id + '" name="dimensions" value="' + dim.key + '" ' + checked + '> ' + dim.label + actionBadge + '</label>';
+                html += '<label for="' + id + '" class="' + selectedClass + ' ' + actionClass + '" data-key="' + dim.key + '" data-action-level="' + (dim.isActionLevel ? '1' : '0') + '">' + badge + '<input type="checkbox" id="' + id + '" name="dimensions" value="' + dim.key + '" ' + checked + '> ' + dim.label + '</label>';
             });
         }
         $('#dimensions-list').html(html);
