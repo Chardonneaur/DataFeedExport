@@ -1,23 +1,31 @@
 {
     "name": "DataFeedExport",
-    "description": "Create custom data feed configurations to export visit log data with selected dimensions as CSV.",
-    "version": "1.0.0",
+    "description": "Create custom data feed configurations to export visit log data as CSV with dimension ordering, search, and advanced filtering capabilities.",
+    "version": "1.1.0",
     "theme": false,
     "require": {
-        "piwik": ">=4.0.0,<6.0.0"
+        "piwik": ">=4.0.0,<6.0.0",
+        "php": ">=7.4.0"
     },
     "authors": [
         {
-            "name": "Custom",
-            "homepage": ""
+            "name": "Chardonneaur",
+            "homepage": "https://github.com/Chardonneaur"
         }
     ],
     "license": "GPL v3+",
-    "homepage": "",
+    "homepage": "https://github.com/Chardonneaur/DataFeedExport",
     "keywords": [
         "export",
         "csv",
         "data feed",
-        "visit log"
-    ]
+        "visit log",
+        "dimensions",
+        "filter",
+        "reporting"
+    ],
+    "support": {
+        "issues": "https://github.com/Chardonneaur/DataFeedExport/issues",
+        "source": "https://github.com/Chardonneaur/DataFeedExport"
+    }
 }
