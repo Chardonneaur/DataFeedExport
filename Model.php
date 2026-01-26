@@ -104,14 +104,43 @@ class Model
                       `description` VARCHAR(500) NULL,
                       `dimensions` TEXT NOT NULL,
                       `filters` TEXT NULL,
+                      `token` VARCHAR(64) NULL,
                       `ts_created` TIMESTAMP NULL,
                       `deleted` TINYINT(4) NOT NULL DEFAULT 0,
                       PRIMARY KEY (`idfeed`)";
 
         DbHelper::createTable(self::$rawPrefix, $feedTable);
 
-        // Add filters column if it doesn't exist (for upgrades)
+        // Add columns if they don't exist (for upgrades)
         self::addFiltersColumnIfMissing();
+        self::addTokenColumnIfMissing();
+    }
+
+    public static function addTokenColumnIfMissing()
+    {
+        $table = Common::prefixTable(self::$rawPrefix);
+        try {
+            $columns = Db::fetchAll("SHOW COLUMNS FROM " . $table . " LIKE 'token'");
+            if (empty($columns)) {
+                Db::exec("ALTER TABLE " . $table . " ADD COLUMN `token` VARCHAR(64) NULL AFTER `filters`");
+            }
+        } catch (\Exception $e) {
+            // Table might not exist yet
+        }
+    }
+
+    public function getFeedByToken($token)
+    {
+        if (empty($token)) {
+            return null;
+        }
+        $query = 'SELECT * FROM ' . $this->table . ' WHERE token = ? AND deleted = 0';
+        return Db::fetchRow($query, [$token]);
+    }
+
+    public static function generateToken()
+    {
+        return bin2hex(random_bytes(32));
     }
 
     public static function addFiltersColumnIfMissing()
