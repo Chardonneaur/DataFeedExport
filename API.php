@@ -139,6 +139,7 @@ class API extends \Piwik\Plugin\API
 
         foreach ($feeds as &$feed) {
             $feed['dimensions'] = json_decode($feed['dimensions'], true);
+            $feed['filters'] = !empty($feed['filters']) ? json_decode($feed['filters'], true) : [];
         }
 
         return $feeds;
@@ -163,6 +164,7 @@ class API extends \Piwik\Plugin\API
         Piwik::checkUserHasViewAccess($feed['idsite']);
 
         $feed['dimensions'] = json_decode($feed['dimensions'], true);
+        $feed['filters'] = !empty($feed['filters']) ? json_decode($feed['filters'], true) : [];
 
         return $feed;
     }
@@ -174,9 +176,10 @@ class API extends \Piwik\Plugin\API
      * @param string $name
      * @param array|string $dimensions Array or JSON string of dimensions
      * @param string $description
+     * @param array|string $filters Array or JSON string of filters
      * @return int Feed ID
      */
-    public function createFeed($idSite, $name, $dimensions = null, $description = '')
+    public function createFeed($idSite, $name, $dimensions = null, $description = '', $filters = null)
     {
         Piwik::checkUserHasViewAccess($idSite);
 
@@ -212,14 +215,33 @@ class API extends \Piwik\Plugin\API
             }
         }
 
+        // Handle filters
+        $filtersJson = null;
+        if (!empty($filters)) {
+            if (is_string($filters)) {
+                $filters = html_entity_decode($filters, ENT_QUOTES, 'UTF-8');
+                $filters = urldecode($filters);
+                $filters = stripslashes($filters);
+                $filters = json_decode($filters, true);
+            }
+            if (is_array($filters)) {
+                $filtersJson = json_encode($filters);
+            }
+        }
+
         $model = new Model();
-        $idFeed = $model->createFeed([
+        Model::addFiltersColumnIfMissing();
+
+        $feedData = [
             'idsite' => $idSite,
             'login' => Piwik::getCurrentUserLogin(),
             'name' => $name,
             'description' => $description,
             'dimensions' => json_encode($dimensions),
-        ]);
+            'filters' => $filtersJson,
+        ];
+
+        $idFeed = $model->createFeed($feedData);
 
         return $idFeed;
     }
@@ -231,9 +253,10 @@ class API extends \Piwik\Plugin\API
      * @param string $name
      * @param array|string $dimensions Array or JSON string of dimensions
      * @param string $description
+     * @param array|string $filters Array or JSON string of filters
      * @return bool
      */
-    public function updateFeed($idFeed, $name, $dimensions, $description = '')
+    public function updateFeed($idFeed, $name, $dimensions, $description = '', $filters = null)
     {
         $model = new Model();
         $feed = $model->getFeed($idFeed);
@@ -276,10 +299,27 @@ class API extends \Piwik\Plugin\API
             }
         }
 
+        // Handle filters
+        $filtersJson = null;
+        if (!empty($filters)) {
+            if (is_string($filters)) {
+                $filters = html_entity_decode($filters, ENT_QUOTES, 'UTF-8');
+                $filters = urldecode($filters);
+                $filters = stripslashes($filters);
+                $filters = json_decode($filters, true);
+            }
+            if (is_array($filters)) {
+                $filtersJson = json_encode($filters);
+            }
+        }
+
+        Model::addFiltersColumnIfMissing();
+
         $model->updateFeed($idFeed, [
             'name' => $name,
             'description' => $description,
             'dimensions' => json_encode($dimensions),
+            'filters' => $filtersJson,
         ]);
 
         return true;
@@ -329,6 +369,7 @@ class API extends \Piwik\Plugin\API
         Piwik::checkUserHasViewAccess($feed['idsite']);
 
         $dimensions = json_decode($feed['dimensions'], true);
+        $filters = !empty($feed['filters']) ? json_decode($feed['filters'], true) : [];
 
         // Get visit log data
         $visits = Request::processRequest('Live.getLastVisitsDetails', [
@@ -337,7 +378,7 @@ class API extends \Piwik\Plugin\API
             'date' => $date,
             'segment' => $segment,
             'filter_limit' => $filterLimit,
-            'doNotFetchActions' => true,
+            'doNotFetchActions' => false,
         ]);
 
         $rows = $visits->getRows();
@@ -355,18 +396,128 @@ class API extends \Piwik\Plugin\API
 
         // Data rows
         foreach ($rows as $row) {
+            $actionDetails = $row->getColumn('actionDetails');
+
+            // Get entry page (first action) and exit page (last action)
+            $entryPage = null;
+            $exitPage = null;
+            if (!empty($actionDetails) && is_array($actionDetails)) {
+                // Filter to only pageview actions for entry/exit
+                $pageviews = array_filter($actionDetails, function($action) {
+                    return isset($action['type']) && $action['type'] === 'action';
+                });
+                $pageviews = array_values($pageviews);
+
+                if (!empty($pageviews)) {
+                    $entryPage = $pageviews[0];
+                    $exitPage = $pageviews[count($pageviews) - 1];
+                }
+            }
+
+            // Build row values map for filtering
+            $rowValues = [];
+            foreach ($availableDimensions as $dimKey => $dimLabel) {
+                if ($dimKey === 'entryPageUrl') {
+                    $rowValues[$dimKey] = $entryPage['url'] ?? '';
+                } elseif ($dimKey === 'entryPageTitle') {
+                    $rowValues[$dimKey] = $entryPage['pageTitle'] ?? '';
+                } elseif ($dimKey === 'exitPageUrl') {
+                    $rowValues[$dimKey] = $exitPage['url'] ?? '';
+                } elseif ($dimKey === 'exitPageTitle') {
+                    $rowValues[$dimKey] = $exitPage['pageTitle'] ?? '';
+                } else {
+                    $value = $row->getColumn($dimKey);
+                    if (is_array($value)) {
+                        $value = json_encode($value);
+                    }
+                    $rowValues[$dimKey] = $value !== false ? $value : '';
+                }
+            }
+
+            // Apply filters - skip row if it doesn't match
+            if (!$this->rowMatchesFilters($rowValues, $filters)) {
+                continue;
+            }
+
+            // Build output row with selected dimensions only
             $rowData = [];
             foreach ($dimensions as $dimension) {
-                $value = $row->getColumn($dimension);
-                if (is_array($value)) {
-                    $value = json_encode($value);
-                }
-                $rowData[] = $value !== false ? $value : '';
+                $rowData[] = $rowValues[$dimension] ?? '';
             }
             $csv[] = $this->csvEscapeRow($rowData);
         }
 
         return implode("\n", $csv);
+    }
+
+    /**
+     * Check if a row matches all filters
+     *
+     * @param array $rowValues
+     * @param array $filters
+     * @return bool
+     */
+    private function rowMatchesFilters($rowValues, $filters)
+    {
+        if (empty($filters)) {
+            return true;
+        }
+
+        foreach ($filters as $filter) {
+            $dimension = $filter['dimension'] ?? '';
+            $operator = $filter['operator'] ?? 'equals';
+            $value = $filter['value'] ?? '';
+
+            if (empty($dimension)) {
+                continue;
+            }
+
+            $rowValue = (string)($rowValues[$dimension] ?? '');
+            $filterValue = (string)$value;
+
+            $matches = false;
+            switch ($operator) {
+                case 'equals':
+                    $matches = ($rowValue === $filterValue);
+                    break;
+                case 'not_equals':
+                    $matches = ($rowValue !== $filterValue);
+                    break;
+                case 'contains':
+                    $matches = (stripos($rowValue, $filterValue) !== false);
+                    break;
+                case 'not_contains':
+                    $matches = (stripos($rowValue, $filterValue) === false);
+                    break;
+                case 'starts_with':
+                    $matches = (stripos($rowValue, $filterValue) === 0);
+                    break;
+                case 'ends_with':
+                    $matches = (substr(strtolower($rowValue), -strlen($filterValue)) === strtolower($filterValue));
+                    break;
+                case 'regex':
+                    $matches = (@preg_match('/' . $filterValue . '/i', $rowValue) === 1);
+                    break;
+                case 'not_regex':
+                    $matches = (@preg_match('/' . $filterValue . '/i', $rowValue) !== 1);
+                    break;
+                case 'is_empty':
+                    $matches = ($rowValue === '' || $rowValue === null);
+                    break;
+                case 'is_not_empty':
+                    $matches = ($rowValue !== '' && $rowValue !== null);
+                    break;
+                default:
+                    $matches = true;
+            }
+
+            // All filters must match (AND logic)
+            if (!$matches) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -395,12 +546,21 @@ class API extends \Piwik\Plugin\API
         $filename = preg_replace('/[^a-zA-Z0-9_-]/', '_', $filename);
         $filename .= '_' . $date . '.csv';
 
+        // Clear any existing output buffers
+        while (ob_get_level()) {
+            ob_end_clean();
+        }
+
+        // Send download headers
         header('Content-Type: text/csv; charset=utf-8');
         header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Content-Length: ' . strlen($csv));
+        header('Cache-Control: no-cache, no-store, must-revalidate');
         header('Pragma: no-cache');
         header('Expires: 0');
 
         echo $csv;
+        flush();
         exit;
     }
 

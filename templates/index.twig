@@ -30,7 +30,10 @@
                     <div class="col s12 m6">
                         <div class="form-group">
                             <label for="feed-name">Feed Name *</label>
-                            <input type="text" id="feed-name" class="browser-default" required placeholder="My Export Feed">
+                            <div style="display: flex; gap: 5px;">
+                                <input type="text" id="feed-name" class="browser-default" required placeholder="My Export Feed" style="flex: 1;">
+                                <button type="button" class="btn btn-flat btn-small" id="btn-autofill-name" title="Auto-fill name from selected dimensions">Auto-fill</button>
+                            </div>
                         </div>
                     </div>
                     <div class="col s12 m6">
@@ -51,11 +54,31 @@
                                 <button type="button" class="btn btn-flat btn-small" id="btn-deselect-all">Deselect All</button>
                                 <button type="button" class="btn btn-flat btn-small" id="btn-select-common">Select Common</button>
                             </div>
+                            <div style="margin: 10px 0;">
+                                <input type="text" id="dimension-search" class="browser-default" placeholder="Search dimensions..." style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                            </div>
                             <div id="dimensions-list" style="max-height: 400px; overflow-y: auto; border: 1px solid #ddd; padding: 10px;">
                                 <span class="loadingPiwik">
                                     {% include "@CoreHome/_loader.twig" %}
                                     Loading dimensions...
                                 </span>
+                            </div>
+                            <div id="selected-order-panel" style="display: none;">
+                                <h4>Selected Fields (in export order) - drag to reorder or use arrows:</h4>
+                                <div id="selected-order-list"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col s12">
+                        <div class="form-group">
+                            <label>Filters (optional)</label>
+                            <p style="color: #666; font-size: 12px;">Add filters to include only rows matching specific criteria. All filters must match (AND logic).</p>
+                            <div id="filters-container">
+                                <div id="filters-list"></div>
+                                <button type="button" class="btn btn-flat btn-small" id="btn-add-filter">+ Add Filter</button>
                             </div>
                         </div>
                     </div>
@@ -143,9 +166,145 @@
         cursor: pointer;
         padding: 5px;
         border-radius: 3px;
+        position: relative;
     }
     #dimensions-list label:hover {
         background: #f0f0f0;
+    }
+    #dimensions-list label.selected {
+        background: #e3f2fd;
+        border: 1px solid #2196F3;
+        margin: 4px 9px 4px -1px;
+    }
+    .selection-order-badge {
+        display: inline-block;
+        background: #2196F3;
+        color: white;
+        border-radius: 50%;
+        width: 20px;
+        height: 20px;
+        text-align: center;
+        line-height: 20px;
+        font-size: 11px;
+        font-weight: bold;
+        margin-right: 5px;
+        vertical-align: middle;
+    }
+    #selected-order-panel {
+        margin-top: 15px;
+        padding: 10px;
+        background: #f5f5f5;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        max-height: 200px;
+        overflow-y: auto;
+    }
+    #selected-order-panel h4 {
+        margin: 0 0 10px 0;
+        font-size: 14px;
+        color: #333;
+    }
+    .selected-item {
+        display: flex;
+        align-items: center;
+        padding: 5px 8px;
+        margin: 3px 0;
+        background: white;
+        border: 1px solid #ddd;
+        border-radius: 3px;
+        font-size: 13px;
+    }
+    .selected-item .order-num {
+        background: #2196F3;
+        color: white;
+        border-radius: 50%;
+        width: 22px;
+        height: 22px;
+        text-align: center;
+        line-height: 22px;
+        font-size: 12px;
+        font-weight: bold;
+        margin-right: 10px;
+        flex-shrink: 0;
+    }
+    .selected-item .item-label {
+        flex-grow: 1;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .selected-item .move-btns {
+        display: flex;
+        gap: 3px;
+        margin-left: 10px;
+    }
+    .selected-item .move-btns button {
+        padding: 2px 6px;
+        font-size: 11px;
+        cursor: pointer;
+        border: 1px solid #ccc;
+        background: #fff;
+        border-radius: 3px;
+    }
+    .selected-item .move-btns button:hover {
+        background: #e0e0e0;
+    }
+    .selected-item .remove-btn {
+        color: #dc3545;
+        border-color: #dc3545;
+    }
+    .selected-item .remove-btn:hover {
+        background: #ffebee;
+    }
+    #filters-container {
+        border: 1px solid #ddd;
+        padding: 15px;
+        border-radius: 4px;
+        background: #fafafa;
+    }
+    .filter-row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin-bottom: 10px;
+        padding: 10px;
+        background: white;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+    }
+    .filter-row select, .filter-row input[type="text"] {
+        padding: 6px 8px;
+        border: 1px solid #ccc;
+        border-radius: 3px;
+        font-size: 13px;
+    }
+    .filter-row .filter-dimension {
+        width: 200px;
+    }
+    .filter-row .filter-operator {
+        width: 140px;
+    }
+    .filter-row .filter-value {
+        flex: 1;
+        min-width: 150px;
+    }
+    .filter-row .btn-remove-filter {
+        padding: 4px 8px;
+        font-size: 14px;
+        color: #dc3545;
+        border: 1px solid #dc3545;
+        background: white;
+        border-radius: 3px;
+        cursor: pointer;
+    }
+    .filter-row .btn-remove-filter:hover {
+        background: #ffebee;
+    }
+    #filters-list:empty + #btn-add-filter {
+        margin-top: 0;
+    }
+    #btn-add-filter {
+        margin-top: 10px;
     }
     #dimensions-list input[type="checkbox"] {
         margin-right: 8px;
@@ -221,6 +380,21 @@
 (function($) {
     var idSite = {{ idSite|json_encode }};
     var availableDimensions = [];
+    var selectionOrder = []; // Track selection order
+    var feedFilters = []; // Track filters
+
+    var filterOperators = [
+        { value: 'equals', label: 'Equals' },
+        { value: 'not_equals', label: 'Not equals' },
+        { value: 'contains', label: 'Contains' },
+        { value: 'not_contains', label: 'Does not contain' },
+        { value: 'starts_with', label: 'Starts with' },
+        { value: 'ends_with', label: 'Ends with' },
+        { value: 'regex', label: 'Matches regex' },
+        { value: 'not_regex', label: 'Does not match regex' },
+        { value: 'is_empty', label: 'Is empty' },
+        { value: 'is_not_empty', label: 'Is not empty' }
+    ];
 
     function loadDimensions() {
         var ajaxRequest = new ajaxHelper();
@@ -241,19 +415,191 @@
         ajaxRequest.send();
     }
 
+    function getDimensionLabel(key) {
+        var found = availableDimensions.find(function(d) { return d.key === key; });
+        return found ? found.label : key;
+    }
+
     function renderDimensionsList(selectedDimensions) {
         selectedDimensions = selectedDimensions || [];
+        // Initialize selectionOrder from selectedDimensions (preserves saved order)
+        selectionOrder = selectedDimensions.slice();
+
         var html = '';
         if (!availableDimensions || availableDimensions.length === 0) {
             html = '<p style="color: orange;">No dimensions available.</p>';
         } else {
             availableDimensions.forEach(function(dim, index) {
-                var checked = selectedDimensions.indexOf(dim.key) !== -1 ? 'checked' : '';
+                var isSelected = selectionOrder.indexOf(dim.key) !== -1;
+                var checked = isSelected ? 'checked' : '';
+                var selectedClass = isSelected ? 'selected' : '';
+                var orderNum = isSelected ? selectionOrder.indexOf(dim.key) + 1 : '';
                 var id = 'dim_' + dim.key;
-                html += '<label for="' + id + '"><input type="checkbox" id="' + id + '" name="dimensions" value="' + dim.key + '" ' + checked + '> ' + dim.label + '</label>';
+                var badge = isSelected ? '<span class="selection-order-badge">' + orderNum + '</span>' : '';
+                html += '<label for="' + id + '" class="' + selectedClass + '" data-key="' + dim.key + '">' + badge + '<input type="checkbox" id="' + id + '" name="dimensions" value="' + dim.key + '" ' + checked + '> ' + dim.label + '</label>';
             });
         }
         $('#dimensions-list').html(html);
+        updateSelectedOrderPanel();
+    }
+
+    function updateSelectionBadges() {
+        // Update all checkbox labels with their current order number
+        $('#dimensions-list label').each(function() {
+            var $label = $(this);
+            var key = $label.data('key');
+            var orderIndex = selectionOrder.indexOf(key);
+
+            // Remove existing badge
+            $label.find('.selection-order-badge').remove();
+
+            if (orderIndex !== -1) {
+                $label.addClass('selected');
+                var badge = '<span class="selection-order-badge">' + (orderIndex + 1) + '</span>';
+                $label.prepend(badge);
+            } else {
+                $label.removeClass('selected');
+            }
+        });
+        updateSelectedOrderPanel();
+    }
+
+    function updateSelectedOrderPanel() {
+        if (selectionOrder.length === 0) {
+            $('#selected-order-panel').hide();
+            return;
+        }
+
+        var html = '';
+        selectionOrder.forEach(function(key, index) {
+            var label = getDimensionLabel(key);
+            html += '<div class="selected-item" data-key="' + key + '">';
+            html += '<span class="order-num">' + (index + 1) + '</span>';
+            html += '<span class="item-label" title="' + label + '">' + label + '</span>';
+            html += '<span class="move-btns">';
+            if (index > 0) {
+                html += '<button type="button" class="move-up" title="Move up">\u25B2</button>';
+            }
+            if (index < selectionOrder.length - 1) {
+                html += '<button type="button" class="move-down" title="Move down">\u25BC</button>';
+            }
+            html += '<button type="button" class="remove-btn" title="Remove">\u2715</button>';
+            html += '</span>';
+            html += '</div>';
+        });
+
+        $('#selected-order-list').html(html);
+        $('#selected-order-panel').show();
+    }
+
+    function handleDimensionChange(e) {
+        var $checkbox = $(e.target);
+        var key = $checkbox.val();
+
+        if ($checkbox.is(':checked')) {
+            // Add to selection order if not already present
+            if (selectionOrder.indexOf(key) === -1) {
+                selectionOrder.push(key);
+            }
+        } else {
+            // Remove from selection order
+            var idx = selectionOrder.indexOf(key);
+            if (idx !== -1) {
+                selectionOrder.splice(idx, 1);
+            }
+        }
+
+        updateSelectionBadges();
+    }
+
+    function moveItem(key, direction) {
+        var idx = selectionOrder.indexOf(key);
+        if (idx === -1) return;
+
+        var newIdx = direction === 'up' ? idx - 1 : idx + 1;
+        if (newIdx < 0 || newIdx >= selectionOrder.length) return;
+
+        // Swap
+        var temp = selectionOrder[idx];
+        selectionOrder[idx] = selectionOrder[newIdx];
+        selectionOrder[newIdx] = temp;
+
+        updateSelectionBadges();
+    }
+
+    function removeItem(key) {
+        var idx = selectionOrder.indexOf(key);
+        if (idx !== -1) {
+            selectionOrder.splice(idx, 1);
+            $('#dim_' + key).prop('checked', false);
+            updateSelectionBadges();
+        }
+    }
+
+    function renderFilters() {
+        var html = '';
+        feedFilters.forEach(function(filter, index) {
+            html += '<div class="filter-row" data-index="' + index + '">';
+
+            // Dimension dropdown
+            html += '<select class="filter-dimension" data-field="dimension">';
+            html += '<option value="">-- Select dimension --</option>';
+            availableDimensions.forEach(function(dim) {
+                var selected = filter.dimension === dim.key ? 'selected' : '';
+                html += '<option value="' + dim.key + '" ' + selected + '>' + dim.label + '</option>';
+            });
+            html += '</select>';
+
+            // Operator dropdown
+            html += '<select class="filter-operator" data-field="operator">';
+            filterOperators.forEach(function(op) {
+                var selected = filter.operator === op.value ? 'selected' : '';
+                html += '<option value="' + op.value + '" ' + selected + '>' + op.label + '</option>';
+            });
+            html += '</select>';
+
+            // Value input (hidden for is_empty/is_not_empty)
+            var hideValue = (filter.operator === 'is_empty' || filter.operator === 'is_not_empty');
+            var valueStyle = hideValue ? 'display: none;' : '';
+            html += '<input type="text" class="filter-value" data-field="value" placeholder="Filter value..." value="' + (filter.value || '') + '" style="' + valueStyle + '">';
+
+            // Remove button
+            html += '<button type="button" class="btn-remove-filter" title="Remove filter">&times;</button>';
+
+            html += '</div>';
+        });
+
+        $('#filters-list').html(html);
+    }
+
+    function addFilter() {
+        feedFilters.push({
+            dimension: '',
+            operator: 'contains',
+            value: ''
+        });
+        renderFilters();
+    }
+
+    function removeFilter(index) {
+        feedFilters.splice(index, 1);
+        renderFilters();
+    }
+
+    function updateFilter(index, field, value) {
+        if (feedFilters[index]) {
+            feedFilters[index][field] = value;
+
+            // Hide/show value input based on operator
+            if (field === 'operator') {
+                var $row = $('.filter-row[data-index="' + index + '"]');
+                if (value === 'is_empty' || value === 'is_not_empty') {
+                    $row.find('.filter-value').hide();
+                } else {
+                    $row.find('.filter-value').show();
+                }
+            }
+        }
     }
 
     function loadFeeds() {
@@ -292,6 +638,9 @@
                 html += '<div class="feed-description">' + $('<div>').text(feed.description).html() + '</div>';
             }
             html += '<div class="feed-dimensions"><strong>Dimensions:</strong> ' + dimensionLabels.join(', ') + '</div>';
+            if (feed.filters && feed.filters.length > 0) {
+                html += '<div class="feed-dimensions"><strong>Filters:</strong> ' + feed.filters.length + ' filter(s) applied</div>';
+            }
             html += '<div class="feed-actions">';
             html += '<button class="btn btn-success btn-export" data-id="' + feed.idfeed + '" data-name="' + $('<div>').text(feed.name).html() + '">Export CSV</button>';
             html += '<button class="btn btn-edit" data-id="' + feed.idfeed + '">Edit</button>';
@@ -313,13 +662,20 @@
             $('#feed-id').val(feed.idfeed);
             $('#feed-name').val(feed.name);
             $('#feed-description').val(feed.description || '');
+            // Pass dimensions in saved order
             renderDimensionsList(feed.dimensions || []);
+            // Load filters
+            feedFilters = feed.filters || [];
+            renderFilters();
         } else {
             $('#form-title').text('Create New Feed');
             $('#feed-id').val('');
             $('#feed-name').val('');
             $('#feed-description').val('');
+            selectionOrder = []; // Reset selection order for new feed
+            feedFilters = []; // Reset filters for new feed
             renderDimensionsList([]);
+            renderFilters();
         }
 
         console.log('Form shown. Checkboxes in form:', $('#dimensions-list input[type="checkbox"]').length);
@@ -347,18 +703,11 @@
         var idFeed = $('#feed-id').val();
         var name = $('#feed-name').val().trim();
         var description = $('#feed-description').val().trim();
-        var dimensions = [];
 
-        // Debug: log all checkboxes
-        console.log('All checkboxes:', $('#dimensions-list input[name="dimensions"]').length);
-        console.log('Checked checkboxes:', $('#dimensions-list input[name="dimensions"]:checked').length);
+        // Use selectionOrder array which preserves the order user selected/arranged
+        var dimensions = selectionOrder.slice();
 
-        $('#dimensions-list input[name="dimensions"]:checked').each(function() {
-            console.log('Found checked dimension:', $(this).val());
-            dimensions.push($(this).val());
-        });
-
-        console.log('Dimensions to save:', dimensions);
+        console.log('Dimensions to save (in selection order):', dimensions);
 
         if (!name) {
             alert('Please enter a feed name');
@@ -370,6 +719,11 @@
             return;
         }
 
+        // Filter out incomplete filters
+        var validFilters = feedFilters.filter(function(f) {
+            return f.dimension && f.operator;
+        });
+
         var method = idFeed ? 'DataFeedExport.updateFeed' : 'DataFeedExport.createFeed';
         var params = {
             module: 'API',
@@ -378,6 +732,7 @@
             name: name,
             description: description,
             dimensions: JSON.stringify(dimensions),
+            filters: JSON.stringify(validFilters),
             format: 'JSON'
         };
 
@@ -445,12 +800,21 @@
         var filterLimit = $('#export-limit').val();
 
         var url = '?module=DataFeedExport&action=download';
+        url += '&idSite=' + encodeURIComponent(idSite);
         url += '&idFeed=' + encodeURIComponent(idFeed);
         url += '&period=' + encodeURIComponent(period);
         url += '&date=' + encodeURIComponent(date);
         url += '&filter_limit=' + encodeURIComponent(filterLimit);
 
-        window.location.href = url;
+        // Use hidden link with download attribute for more reliable file download
+        var link = document.createElement('a');
+        link.href = url;
+        link.download = ''; // This tells the browser to download instead of navigate
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
         hideExportForm();
     }
 
@@ -476,22 +840,116 @@
         $('#feed-form').on('submit', saveFeed);
         $('#export-form').on('submit', exportFeed);
 
-        // Select All button
+        // Handle checkbox changes for selection order tracking
+        $(document).on('change', '#dimensions-list input[type="checkbox"]', handleDimensionChange);
+
+        // Auto-fill feed name from selected dimensions
+        $('#btn-autofill-name').on('click', function() {
+            if (selectionOrder.length === 0) {
+                alert('Please select at least one dimension first.');
+                return;
+            }
+
+            var names = selectionOrder.map(function(key) {
+                return getDimensionLabel(key);
+            });
+
+            // Join names with " + " separator, truncate if too long
+            var feedName = names.join(' + ');
+            if (feedName.length > 100) {
+                feedName = feedName.substring(0, 97) + '...';
+            }
+
+            $('#feed-name').val(feedName);
+        });
+
+        // Search/filter dimensions
+        $('#dimension-search').on('input', function() {
+            var searchTerm = $(this).val().toLowerCase().trim();
+
+            $('#dimensions-list label').each(function() {
+                var $label = $(this);
+                var dimensionText = $label.text().toLowerCase();
+                var key = $label.data('key').toLowerCase();
+
+                if (searchTerm === '' || dimensionText.indexOf(searchTerm) !== -1 || key.indexOf(searchTerm) !== -1) {
+                    $label.show();
+                } else {
+                    $label.hide();
+                }
+            });
+        });
+
+        // Select All button - adds all in default order
         $('#btn-select-all').on('click', function() {
+            selectionOrder = [];
+            availableDimensions.forEach(function(dim) {
+                selectionOrder.push(dim.key);
+            });
             $('#dimensions-list input[type="checkbox"]').prop('checked', true);
+            updateSelectionBadges();
         });
 
         // Deselect All button
         $('#btn-deselect-all').on('click', function() {
+            selectionOrder = [];
             $('#dimensions-list input[type="checkbox"]').prop('checked', false);
+            updateSelectionBadges();
         });
 
-        // Select Common dimensions button
+        // Select Common dimensions button - in the common order
         $('#btn-select-common').on('click', function() {
+            selectionOrder = [];
             $('#dimensions-list input[type="checkbox"]').prop('checked', false);
             commonDimensions.forEach(function(dim) {
-                $('#dim_' + dim).prop('checked', true);
+                var $checkbox = $('#dim_' + dim);
+                if ($checkbox.length) {
+                    $checkbox.prop('checked', true);
+                    selectionOrder.push(dim);
+                }
             });
+            updateSelectionBadges();
+        });
+
+        // Move up button in selected order panel
+        $(document).on('click', '#selected-order-list .move-up', function(e) {
+            e.preventDefault();
+            var key = $(this).closest('.selected-item').data('key');
+            moveItem(key, 'up');
+        });
+
+        // Move down button in selected order panel
+        $(document).on('click', '#selected-order-list .move-down', function(e) {
+            e.preventDefault();
+            var key = $(this).closest('.selected-item').data('key');
+            moveItem(key, 'down');
+        });
+
+        // Remove button in selected order panel
+        $(document).on('click', '#selected-order-list .remove-btn', function(e) {
+            e.preventDefault();
+            var key = $(this).closest('.selected-item').data('key');
+            removeItem(key);
+        });
+
+        // Add filter button
+        $('#btn-add-filter').on('click', function() {
+            addFilter();
+        });
+
+        // Remove filter button
+        $(document).on('click', '.btn-remove-filter', function() {
+            var index = $(this).closest('.filter-row').data('index');
+            removeFilter(index);
+        });
+
+        // Update filter fields on change
+        $(document).on('change', '.filter-row select, .filter-row input', function() {
+            var $row = $(this).closest('.filter-row');
+            var index = $row.data('index');
+            var field = $(this).data('field');
+            var value = $(this).val();
+            updateFilter(index, field, value);
         });
 
         $(document).on('click', '.btn-edit', function() {

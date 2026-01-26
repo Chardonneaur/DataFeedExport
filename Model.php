@@ -103,11 +103,28 @@ class Model
                       `name` VARCHAR(255) NOT NULL,
                       `description` VARCHAR(500) NULL,
                       `dimensions` TEXT NOT NULL,
+                      `filters` TEXT NULL,
                       `ts_created` TIMESTAMP NULL,
                       `deleted` TINYINT(4) NOT NULL DEFAULT 0,
                       PRIMARY KEY (`idfeed`)";
 
         DbHelper::createTable(self::$rawPrefix, $feedTable);
+
+        // Add filters column if it doesn't exist (for upgrades)
+        self::addFiltersColumnIfMissing();
+    }
+
+    public static function addFiltersColumnIfMissing()
+    {
+        $table = Common::prefixTable(self::$rawPrefix);
+        try {
+            $columns = Db::fetchAll("SHOW COLUMNS FROM " . $table . " LIKE 'filters'");
+            if (empty($columns)) {
+                Db::exec("ALTER TABLE " . $table . " ADD COLUMN `filters` TEXT NULL AFTER `dimensions`");
+            }
+        } catch (\Exception $e) {
+            // Table might not exist yet
+        }
     }
 
     public static function uninstall()
