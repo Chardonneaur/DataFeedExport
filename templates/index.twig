@@ -16,7 +16,10 @@
             </span>
         </div>
         <br />
-        <button class="btn" id="btn-new-feed">+ Create New Feed</button>
+        <div style="display: flex; gap: 10px;">
+            <button class="btn" id="btn-new-feed">+ Create New Feed</button>
+            <button class="btn btn-danger" id="btn-delete-all-feeds">Delete All Feeds</button>
+        </div>
     </div>
 
     <div id="feed-form-container" style="display: none;">
@@ -306,6 +309,69 @@
     #btn-add-filter {
         margin-top: 10px;
     }
+    .searchable-dropdown {
+        position: relative;
+        width: 220px;
+    }
+    .searchable-dropdown .dropdown-selected {
+        padding: 6px 8px;
+        border: 1px solid #ccc;
+        border-radius: 3px;
+        font-size: 13px;
+        background: white;
+        cursor: pointer;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        min-height: 32px;
+    }
+    .searchable-dropdown .dropdown-selected:after {
+        content: '\25BC';
+        font-size: 10px;
+        color: #666;
+    }
+    .searchable-dropdown .dropdown-menu {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        background: white;
+        border: 1px solid #ccc;
+        border-top: none;
+        border-radius: 0 0 3px 3px;
+        max-height: 250px;
+        overflow-y: auto;
+        z-index: 1000;
+        display: none;
+    }
+    .searchable-dropdown.open .dropdown-menu {
+        display: block;
+    }
+    .searchable-dropdown .dropdown-search {
+        width: 100%;
+        padding: 8px;
+        border: none;
+        border-bottom: 1px solid #eee;
+        font-size: 13px;
+        box-sizing: border-box;
+    }
+    .searchable-dropdown .dropdown-search:focus {
+        outline: none;
+    }
+    .searchable-dropdown .dropdown-option {
+        padding: 8px 10px;
+        cursor: pointer;
+        font-size: 13px;
+    }
+    .searchable-dropdown .dropdown-option:hover {
+        background: #f0f0f0;
+    }
+    .searchable-dropdown .dropdown-option.selected {
+        background: #e3f2fd;
+    }
+    .searchable-dropdown .dropdown-option.hidden {
+        display: none;
+    }
     #dimensions-list input[type="checkbox"] {
         margin-right: 8px;
         width: 16px;
@@ -541,14 +607,24 @@
         feedFilters.forEach(function(filter, index) {
             html += '<div class="filter-row" data-index="' + index + '">';
 
-            // Dimension dropdown
-            html += '<select class="filter-dimension" data-field="dimension">';
-            html += '<option value="">-- Select dimension --</option>';
+            // Searchable dimension dropdown
+            var selectedLabel = '-- Select dimension --';
+            if (filter.dimension) {
+                var dim = availableDimensions.find(function(d) { return d.key === filter.dimension; });
+                if (dim) selectedLabel = dim.label;
+            }
+
+            html += '<div class="searchable-dropdown" data-field="dimension" data-value="' + (filter.dimension || '') + '">';
+            html += '<div class="dropdown-selected"><span class="selected-text">' + selectedLabel + '</span></div>';
+            html += '<div class="dropdown-menu">';
+            html += '<input type="text" class="dropdown-search" placeholder="Search dimensions...">';
+            html += '<div class="dropdown-option" data-value="">-- Select dimension --</div>';
             availableDimensions.forEach(function(dim) {
-                var selected = filter.dimension === dim.key ? 'selected' : '';
-                html += '<option value="' + dim.key + '" ' + selected + '>' + dim.label + '</option>';
+                var selectedClass = filter.dimension === dim.key ? 'selected' : '';
+                html += '<div class="dropdown-option ' + selectedClass + '" data-value="' + dim.key + '">' + dim.label + '</div>';
             });
-            html += '</select>';
+            html += '</div>';
+            html += '</div>';
 
             // Operator dropdown
             html += '<select class="filter-operator" data-field="operator">';
@@ -950,6 +1026,95 @@
             var field = $(this).data('field');
             var value = $(this).val();
             updateFilter(index, field, value);
+        });
+
+        // Searchable dropdown - toggle open/close
+        $(document).on('click', '.searchable-dropdown .dropdown-selected', function(e) {
+            e.stopPropagation();
+            var $dropdown = $(this).closest('.searchable-dropdown');
+            var wasOpen = $dropdown.hasClass('open');
+
+            // Close all dropdowns
+            $('.searchable-dropdown').removeClass('open');
+
+            if (!wasOpen) {
+                $dropdown.addClass('open');
+                $dropdown.find('.dropdown-search').val('').focus();
+                $dropdown.find('.dropdown-option').removeClass('hidden');
+            }
+        });
+
+        // Searchable dropdown - search
+        $(document).on('input', '.searchable-dropdown .dropdown-search', function(e) {
+            e.stopPropagation();
+            var searchTerm = $(this).val().toLowerCase();
+            var $dropdown = $(this).closest('.searchable-dropdown');
+
+            $dropdown.find('.dropdown-option').each(function() {
+                var text = $(this).text().toLowerCase();
+                var value = $(this).data('value').toString().toLowerCase();
+                if (searchTerm === '' || text.indexOf(searchTerm) !== -1 || value.indexOf(searchTerm) !== -1) {
+                    $(this).removeClass('hidden');
+                } else {
+                    $(this).addClass('hidden');
+                }
+            });
+        });
+
+        // Searchable dropdown - prevent close when clicking search
+        $(document).on('click', '.searchable-dropdown .dropdown-search', function(e) {
+            e.stopPropagation();
+        });
+
+        // Searchable dropdown - select option
+        $(document).on('click', '.searchable-dropdown .dropdown-option', function(e) {
+            e.stopPropagation();
+            var $dropdown = $(this).closest('.searchable-dropdown');
+            var $row = $dropdown.closest('.filter-row');
+            var index = $row.data('index');
+            var value = $(this).data('value');
+            var label = $(this).text();
+
+            // Update UI
+            $dropdown.find('.selected-text').text(label);
+            $dropdown.find('.dropdown-option').removeClass('selected');
+            $(this).addClass('selected');
+            $dropdown.attr('data-value', value);
+            $dropdown.removeClass('open');
+
+            // Update filter data
+            updateFilter(index, 'dimension', value);
+        });
+
+        // Close dropdowns when clicking outside
+        $(document).on('click', function() {
+            $('.searchable-dropdown').removeClass('open');
+        });
+
+        // Delete all feeds button
+        $('#btn-delete-all-feeds').on('click', function() {
+            if (!confirm('Are you sure you want to delete ALL feeds? This action cannot be undone.')) {
+                return;
+            }
+            if (!confirm('This will permanently delete all your data feed configurations. Are you absolutely sure?')) {
+                return;
+            }
+
+            var ajaxRequest = new ajaxHelper();
+            ajaxRequest.addParams({
+                module: 'API',
+                method: 'DataFeedExport.deleteAllFeeds',
+                idSite: idSite,
+                format: 'JSON'
+            }, 'get');
+            ajaxRequest.setCallback(function(data) {
+                alert('All feeds have been deleted.');
+                loadFeeds();
+            });
+            ajaxRequest.setErrorCallback(function(xhr) {
+                alert('Error deleting feeds. Please try again.');
+            });
+            ajaxRequest.send();
         });
 
         $(document).on('click', '.btn-edit', function() {

@@ -348,6 +348,26 @@ class API extends \Piwik\Plugin\API
     }
 
     /**
+     * Delete all feeds for a site
+     *
+     * @param int $idSite
+     * @return bool
+     */
+    public function deleteAllFeeds($idSite)
+    {
+        Piwik::checkUserHasViewAccess($idSite);
+
+        $model = new Model();
+        $feeds = $model->getAllFeeds($idSite);
+
+        foreach ($feeds as $feed) {
+            $model->deleteFeed($feed['idfeed']);
+        }
+
+        return true;
+    }
+
+    /**
      * Export feed data as CSV
      *
      * @param int $idFeed
